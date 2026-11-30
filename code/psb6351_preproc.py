@@ -214,6 +214,17 @@ volreg.inputs.zpad = 4
 psb6351_wf.connect(extractref, 'roi_file', volreg, 'basefile')
 psb6351_wf.connect(datasource, 'fmri_files', volreg, 'in_file')
 
+# Additional Node: Rapid artifact detection over all functional runs
+import nipype.algorithms.rapidart as ra
+art = pe.MapNode(ra.ArtifactDetect(parameter_source='AFNI',
+                                   norm_threshold=1.0, #trying first before 0.5
+                                   zintensity_threshold=3.0,
+                                   mask_type='spm_global'),
+                 iterfield=['realigned_files', 'realignment_parameters'],
+                 name='art')
+psb6351_wf.connect(volreg, 'out_file', art, 'realigned_files')
+psb6351_wf.connect(volreg, 'oned_file', art, 'realignment_parameters')
+
 # NODE 8: This node takes in the list of json files derived from the
 #         datagrabber and passes it to a function that builds a list
 #         of slice times.  This will be passed to the slice timing correction
@@ -403,6 +414,7 @@ psb6351_wf.connect(coreg, 'out_file', datasink, 'coreg.@registered') # reference
 psb6351_wf.connect(skullstrip, 'out_file', datasink, 'coreg.@anat') #the FSL BET skull tissue removed
 psb6351_wf.connect(smooth, 'out_file', datasink, 'smooth.@blurred') # smoothed data at each fwhm (3, 6, 9, 12mm)
 psb6351_wf.connect(highpass, 'out_file', datasink, 'filter.@highpass') # highpass filtered data
+psb6351_wf.connect(art, 'outlier_files', datasink, 'art.@outliers')
 
 # The following two lines set a work directory outside of my 
 # local git repo and runs the workflow
