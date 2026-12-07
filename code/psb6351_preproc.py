@@ -443,7 +443,7 @@ psb6351_wf.connect(meanfunc, 'out_file', highpass, 'in_file2')
 # - zintensity_threshold=3: also flags global-intensity spikes > 3 SD.
 #   (The FWD counts below come from the motion part only.)
 # - mask_type='file': uses the EPI-space brain mask from SUSAN NODE 3.
-# Two nodes, identical except for the threshold: 1mm and 0.5mm.
+# One node at the 1mm FWD threshold (only one threshold implemented).
 def make_art(name, thresh):
     art = pe.MapNode(ra.ArtifactDetect(),
                      iterfield=['realigned_files', 'realignment_parameters'],
@@ -461,7 +461,6 @@ def make_art(name, thresh):
     return art
 
 art_1mm = make_art('art_1mm', 1.0)
-art_05mm = make_art('art_05mm', 0.5)
 
 
 # NODE FINAL: DataSink. Modify to save only the files you want at the completion of your workflow
@@ -484,7 +483,7 @@ psb6351_wf.connect(smooth, 'smoothed_file', datasink, 'smooth.@smoothed')
 psb6351_wf.connect(highpass, 'out_file', datasink, 'hpf.@filtered')
 
 # Rapidart outputs: outlier index lists, per-run stats, FWD values, plots
-for art, folder in [(art_1mm, 'fwd1mm'), (art_05mm, 'fwd05mm')]:
+for art, folder in [(art_1mm, 'fwd1mm')]:
     psb6351_wf.connect(art, 'outlier_files', datasink, 'art.%s.@outliers' % folder)
     psb6351_wf.connect(art, 'statistic_files', datasink, 'art.%s.@stats' % folder)
     psb6351_wf.connect(art, 'norm_files', datasink, 'art.%s.@norm' % folder)
