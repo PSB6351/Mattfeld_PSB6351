@@ -442,7 +442,7 @@ psb6351_wf.connect(smooth, 'smoothed_file', highpass, 'in_file')
 
 
 # NODE FINAL: DataSink. Modify to save only the files you want at the completion of your workflow
-datasink = pe.Node(nio.DataSink(), name="datasink")
+datasink = pe.Node(nio.DataSink(), name="datasink", run_without_submitting=True)
 datasink.inputs.base_directory = sink_dir
 
 psb6351_wf.connect(subjID_infosource, 'subject_id', datasink, 'container')
