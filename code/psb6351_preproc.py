@@ -57,25 +57,6 @@ def get_subs(subject_id):
     subs = [('_subject_id_%s'%subject_id, '')]
     return subs
 
-# The following two fucntions will be necessary
-# for the spatial blurring/smoothing out of class work
-# particularly if you intend to use the FSL SUSAN algorithm
-# https://web.mit.edu/fsl_v5.0.10/fsl/doc/wiki/SUSAN.html
-def getbtthresh(medianvals):
-    """Get the brightness threshold for SUSAN."""
-    return [0.75*val for val in medianvals]
-
-def getusans(inlist):
-    """Return the usans at the right threshold."""
-    return [[tuple([val[0],0.75*val[1]])] for val in inlist]
-
-# Function for grabbing aparc+aseg file from fssource node
-def get_aparc_aseg(files):
-    for name in files:
-        if 'aparc+aseg' in name:
-            return name
-    raise ValueError('aparc+aseg.mgz not found')
-
 # Function for grabbing the first item in a list
 def pickfirst(func):
     if isinstance(func, list):
@@ -187,7 +168,28 @@ art.inputs.use_norm = True
 art.inputs.use_differences = [True, False]
 
 # Set the motion threshold in mm
-art.inputs.norm_threshold = 1.0
+art.inputs.norm_threshold = 0.5
+
+#FINAL NOTES:
+#I changed the RAPIDART motion thresh. from 1.0 to .5 mm
+#I did this to flag smaller head realted motion artifacts between the 
+#successive func. volumes
+#Small head movements can include variability into our BOLD signal and 
+#this could influence our results, the lower threshold can allow us to 
+# see and identify motional artifcats that would be undetetcted at 1.0 mm
+
+#The artifacts will be determined as nuisance regressors in the GLM 
+#this ensures that the analysis is accounting for motion related 
+#variability w/o removing the volumes from the functional data!
+
+#TRADEOFF: I know that a lower threshold is more sensitive to motion,
+#but flagging too many volumes can reduce our stat. power
+#this is bc it consumes our degrees of freedom. This is important for 
+#whole brain analysis as we are analyzing thousands of voxels and we have 
+#to correct for multiple comparisons.
+#a reduction in power can make detecting differences in activation more difficult 
+
+
 
 # Set the intensity threshold and mask used to measure intensity
 art.inputs.zintensity_threshold = 3.0
@@ -348,6 +350,14 @@ psb6351_wf.connect(datasource, 'anat_file', coreg, 'reference')
 # FSL Smooth only requires the functional image and kernel width.
 # Using fwhm_infosource allows the same six functional runs to be processed
 # separately at each of the four smoothing widths.
+
+#FINAL NOTE: I deleted the SUSAN helpers and freesurfer seg. lookup.
+#FSL Smooth uses the functional image and smoothing width
+#https://nipype.readthedocs.io/en/latest/api/generated/nipype.interfaces.fsl.utils.html
+#FSL smooth applies Gaussian spatial smoothig to the functional images, this avgs the 
+#signals from the nearby voxels to make the SNR better (reducing noise etc.)
+#FSL SMOOTH NEEDS: 1) in_file (the func image), 2) fwhm (the smoothing kernal width)
+#I removed FreeSurfer lookup as the FSL Smooth doesnt need any anatomical segmenting!
 
 #NODE 11:
 #Smooth each functional run using the selected FWHM
