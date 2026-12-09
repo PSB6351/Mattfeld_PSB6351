@@ -3,14 +3,43 @@
 #SBATCH -J psb6351_3dfwhmx
 #SBATCH -o out_3dfwhmx
 #SBATCH -e err_3dfwhmx
-#SBATCH --qos pq_madlab
-#SBATCH --account iacc_madlab
-#SBATCH --partition 16C_128G
+#SBATCH --qos=classroom
+#SBATCH --account=acc_psb6351
+#SBATCH --partition=default-part
+#SBATCH --mem=8G
+
 
 # Need to run the below line once:
 #3dAutomask -prefix COMPLETE THIS LINE...WHAT ARE THE INPUTS, OUTPUTS,  INCLUDE AS A COMMENTED LINE WHY YOU ARE RUNNING THIS COMMAND
 
+# 3dAutomask uses the functional reference image as input to generate a binary brain mask as output, which excludes nonbrain voxels so that smoothness estimation and cluster simulation are restricted to brain tissue.
+
+#3dAutomask -prefix ../../derivatives/preproc/sub-021/study_ref/sub-021_mask.nii.gz ../../derivatives/preproc/sub-021/study_ref/sub-021_task-REVL_run-01_bold_roi.nii.gz
+
+
 #3dFWHMx COMPLETE THIS LINE...WHAT INPUTS, OUTPUTS, FLAGS DO YOU NEED.  WHAT ARE YOU TRYING TO ACCOMPLISH WITH THIS LINE?
+
+# 3dFWHMx uses the functional image and brain mask as inputs to estimate spatial smoothness within the brain. The -mask flag restricts the analysis to brain voxels, while -acf estimates the spatial autocorrelation parameters needed for cluster-size correction and saves the results to acf2.
+
+#FINAL NOTES:
+#I used the OG project older because that is where preprocessing saved my files
+
+#I used the 6 mm smoothed version of study run to estimate the spatial smoothness of the data
+#following preprocessing
+
+#6 mm smoothing (comparing to 3mm) gives better spatial noise reduction, this can then improve the SNR
+#and increase sensitivity to wider patterns of activation
+
+#TRADE OFF: excessive smoothing could reduce spatial specificity. With this, 6mm was picked to balance noise reduction
+#with anatomical details
+
+#I use the first three values (a, b, c) from the ACF model
+#row in out_3dfwhmx as inputs for 3dClustSim
+
+# I chose a 6 mm smoothing kernel as the analysis looks at patterns of activation across the whole brain
+preproc_dir="/home/umcca001/Mattfeld_PSB6351/derivatives/preproc/sub-021"
+3dFWHMx -detrend -mask "$preproc_dir/study_ref/sub-021_mask.nii.gz" -acf acf2 -input "$preproc_dir/smooth/_fwhm_6/_smooth0/sub-021_task-REVL_run-01_bold_volreg_tshift_smooth.nii.gz"
+
 
 # THE OUTPUT SHOULD LOOK SOMETHING LIKE THE TEXT BELOW:
 
@@ -37,4 +66,5 @@
 #++ Authored by: RWC et al.
 #++ and 1dplot-ed to file acf2.png
 
-3dClustSim -mask WHAT GOES HERE??? -acf ######  ######  ####### -prefix psb6351_clustsim.1D
+# Use the three ACF values from study run 01 to estimate cluster-size thresholds within the same brain mask.
+3dClustSim -mask "$preproc_dir/study_ref/sub-021_mask.nii.gz" -acf 0.68679 3.93612 12.4825 -prefix psb6351_clustsim.1D
