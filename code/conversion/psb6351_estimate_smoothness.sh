@@ -1,19 +1,16 @@
 #!/bin/bash
-
-#SBATCH -J psb6351_3dfwhmx
-#SBATCH -o out_3dfwhmx
-#SBATCH -e err_3dfwhmx
-#SBATCH --qos pq_madlab
-#SBATCH --account iacc_madlab
-#SBATCH --partition 16C_128G
-module load afni
-
 # Need to run the below line once:
 # Makes a brain mask from the functional image so smoothness is only estimated
 # inside the brain, not the empty space around the head
-3dAutomask -prefix /home/cknowlto/Mattfeld_PSB6351/derivatives/preproc_only_slice_and_motion_correction/sub-021/motion/sub-021_mask.nii.gz /home/cknowlto/Mattfeld_PSB6351/derivatives/preproc_only_slice_and_motion_correction/sub-021/motion/sub-021_task-study_run-3_bold_roi.nii.gz
+3dAutomask -prefix /mnt/c/Users/cknowlto/Documents/HPCBACKUP/Mattfeld_PSB6351/derivatives/preproc/sub-021/motion/sub-021_mask.nii.gz /mnt/c/Users/cknowlto/Documents/HPCBACKUP/Mattfeld_PSB6351/derivatives/preproc/sub-021/motion/sub-021_task-study_run-3_bold_roi.nii.gz
 
-3dFWHMx -mask /home/cknowlto/Mattfeld_PSB6351/derivatives/preproc_only_slice_and_motion_correction/sub-021/motion/sub-021_mask.nii.gz -input /home/cknowlto/Mattfeld_PSB6351/derivatives/preproc_only_slice_and_motion_correction/sub-021/motion/sub-021_task-study_run-3_bold_roi.nii.gz -acf acf2
+# Estimates how spatially smooth the data are (ACF parameters) within the mask.
+# 3dClustSim needs these to work out how big a cluster must be to be significant
+3dFWHMx -mask /mnt/c/Users/cknowlto/Documents/HPCBACKUP/Mattfeld_PSB6351/derivatives/preproc/sub-021/motion/sub-021_mask.nii.gz -input /mnt/c/Users/cknowlto/Documents/HPCBACKUP/Mattfeld_PSB6351/derivatives/preproc/sub-021/smooth/_smooth*/*study_run-3*.nii.gz -detrend -acf acf2
+# CORRECTION NOTE FOR FINAL SUBMISSION: Originally gave the input without detrend. After reviewing the AFNI help page for 3dFWHMx, when using temporal filtering that doesn't create residuals (e.g., with FSL maths) they advise adding teh detrend parameter.
+
+#outputs here are 
+#0.673029, 3.2006, 9.83175 (8.37 mm, is the effective FWHM)
 
 # THE OUTPUT SHOULD LOOK SOMETHING LIKE THE TEXT BELOW:
 
@@ -40,4 +37,4 @@ module load afni
 #++ Authored by: RWC et al.
 #++ and 1dplot-ed to file acf2.png
 
-3dClustSim -mask /home/cknowlto/Mattfeld_PSB6351/derivatives/preproc_only_slice_and_motion_correction/sub-021/motion/sub-021_mask.nii.gz -acf A B C -prefix psb6351_clustsim.1D
+3dClustSim -mask /mnt/c/Users/cknowlto/Documents/HPCBACKUP/Mattfeld_PSB6351/derivatives/preproc/sub-021/motion/sub-021_mask.nii.gz -acf 0.673029 3.2006 9.83175 -prefix psb6351_clustsim.1D

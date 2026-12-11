@@ -25,9 +25,9 @@ import nipype.interfaces.utility as util
 
 # Subjects and important dirs
 sids = ['sub-021']
-base_dir = '/home/cknowlto/Mattfeld_PSB6351'
+base_dir = '/mnt/c/Users/cknowlto/Documents/HPCBACKUP/Mattfeld_PSB6351'
 work_dir = '/home/cknowlto/scratch'
-sink_dir = os.path.join(base_dir, 'derivatives/coregistration')
+sink_dir = os.path.join(base_dir, 'derivatives/preproc')
 
 # Function for extracting slice timing info from fMRI json sidecars
 def slc_time(json_file_list):
@@ -35,7 +35,7 @@ def slc_time(json_file_list):
     slice_timing_list = [] # Here I define an empty list variable
     for curr_json in json_file_list:
         curr_json_data = open(curr_json) # I need to open the json file
-        curr_func_metadata = json.load(curr_json_data) # THen I need to load the json file
+        curr_func_metadata = json.load(curr_json_data) # Then I need to load the json file
         slice_timing_list.append(curr_func_metadata['SliceTiming'])
 
     return slice_timing_list
@@ -44,20 +44,6 @@ def get_subs(subject_id):
     '''Produces Name Substitutions for Each Contrast'''
     subs = [('_subject_id_%s'%subject_id, '')]
     return subs
-
-def getbtthresh(medianvals):
-    """Get the brightness threshold for SUSAN."""
-    return [0.75*val for val in medianvals]
-
-def getusans(inlist):
-    """Return the usans at the right threshold."""
-    return [[tuple([val[0],0.75*val[1]])] for val in inlist]
-
-def get_aparc_aseg(files):
-    for name in files:
-        if 'aparc+aseg' in name:
-            return name
-    raise ValueError('aparc+aseg.mgz not found')
 
 def pickfirst(func):
     if isinstance(func, list):
@@ -111,7 +97,7 @@ datasource.inputs.base_directory = os.path.abspath(base_dir)
 datasource.inputs.field_template = dict(
                                         fmri_files='dset2/%s/func/%s*.nii.gz',
                                         json_files='dset2/%s/func/%s_*.json',
-                                        anat_files='dset2/%s/anat/%s_run-2_*.nii.gz' # pulling RUN 2 only because run 1 appears to have less granularity and there is less contrast (from doing for f in *T1w.nii.gz; do slicer $f -a ~/${f%.nii.gz}.png; done)
+                                        anat_files='dset2/%s/anat/%s_run-2_*.nii.gz' # pulling RUN 2 only because there is additional siemens processing from scanner that improves contrast and therefore is better for coregistration
                                        ) #telling workflow to find fmri files in sub dirs in the heudiconv output and then uses sub w/ wildcard to find the nii.gz files and tehn seperately the json side cars in a new var
 datasource.inputs.template_args = info
 datasource.inputs.sort_filelist = True
@@ -324,45 +310,15 @@ psb6351_wf.connect(skullstrip, 'out_file', coreg, 'reference')
 # If you choose an isotropic approach or AFNI's 3dBlurToFWHM you need
 # to add just a single node here.
 #
-# If you choose to use the FSL SUSAN approach, you'll need to add the following
-# NODE 1 - FreeSurferSource node, define subjects_dir as the project's freesurfer directory
-#          and define subject_id as the subject id
-# NODE 2 - You will need to make a brain only mask.  I'm going to guide you to use freesurfers aparc+aseg
-#          To do this you'll use freesurfer's binarize function
-#          binarizing all values in the aparc+aseg file that are greater than 0.5
-#          For this node to work connect the fssource node and in the connection syntax
-#          imbed the get_aparc_aseg function that is already defined for you above
-#          Use this node to also dilate your brian only mask in T1w space by 1 voxel
-# NODE 3 - Now you have a brain only mask in T1w space...you need to move this into the
-#          EPI space by applying the volume transform from T1w space into EPI space
-#          NOTE: This step is best implemented if you used Freesurfer's BBREGISTER for coregistration
-#          You have to define where you're going aka 'source_file' and what is moving aka 'target_file'
-#          You have to pass the registration matrix file derived from your coregistration node
-#          You also have to choose an interpolation...
-# Q5 - why is nearest neighbor interpolation correct here? What is nearest neighbor interpolation?
-# CK ANSWER: Nearest neighbor interpolation is correct here because we want to align them based on the closest singular voxel. Further, averaging or some other approach would smeer the signal at boundary points and therefore we want an approach that aligns based on the singular nearest voxel.
-# NODE 4 - Now use the mask that is in EPI space to mask the EPI image by voxels that only cover the brain
-#          you can use FSL's fslmaths and the '-mas' flag to work here
-# NODE 5 - Get the median of your EPI data using FSL's fslmath with the following op_string = '-k %s -p 50'
-# NODE 6 - Get the mean of your EPI data using FSL's fslmath with the following op_string = '-Tmean'
-# NODE 7 - Use Nipype's util.Merge function to take in 2 inputs and horizontal stack the (aka., 'hstack')
-#          Define your first input as the mean EPI from NODE 6 and your second input as the median EPI from NODE 5
-# NODE 8 - Now you have all you need to implement the SUSAN smooth node
-#          Pass a list of variable smoothing kernel FWHM sizes, use a mapnode to iterate over them
-#          What else needs to be in your iterfield?
-# NODE DATASINK - Modify your datasink node to collect the smoothed output files so you can visualize
-
 
 # NODES FOR SPATIAL SMOOTHING GO HERE!!!!
 # I use the option AFNI offers with the addition of the "blur" for FWHM which uses 3dBlurToFWHM
 
 smooth = pe.MapNode(afni.BlurToFWHM(), iterfield=['in_file'], name='smooth') #mapnode since we need to iterate over multiple times
-smooth.iterables = ('fwhm', [3.0, 6.0, 9.0, 12.0]) #try out the range of mm 
+smooth.inputs.fwhm = 6.0 # final smoothing kernel of 6mm FWHM
 smooth.inputs.automask = True #this isn't assigned by default - provided it masks dark and light voxels (what free surfer does if I used FSL option)
 smooth.inputs.outputtype = 'NIFTI_GZ'
 psb6351_wf.connect(tshifter, 'out_file', smooth, 'in_file')
-smooth.plugin_args = {'sbatch_args': '--partition highmem1-sapphirerapids --account acc_gbuzzell --qos highmem1 --mem=32G', 'overwrite': True} # adding mem here due to crash first time
-# NODE 12: TEMPORAL FILTERING OR SMOOTHING
 # I want you to add a node here to temporally filter the functional data --> should this be a mapnode or regular node?
 # CK ANSWER: Map node.
 # If the functional EPI data are resting state data I want you to implement a 
@@ -416,11 +372,20 @@ psb6351_wf.connect(smooth, 'out_file', datasink, 'smooth.@blurred') # smoothed d
 psb6351_wf.connect(highpass, 'out_file', datasink, 'filter.@highpass') # highpass filtered data
 psb6351_wf.connect(art, 'outlier_files', datasink, 'art.@outliers')
 
+# Execution settings and running the workflow
+psb6351_wf.config['execution']['use_relative_paths'] = True
+psb6351_wf.config['execution']['crashdump_dir'] = '/home/cknowlto/scratch'
+
+# Runs every step on this computer. n_procs = how many steps run at the same time.
+# If a step crashes with "code -9" (out of memory), change 2 to 1 and rerun.
+psb6351_wf.run(plugin='MultiProc', plugin_args={'n_procs': 2})
+
+
 # The following two lines set a work directory outside of my 
 # local git repo and runs the workflow
-psb6351_wf.base_dir = work_dir # I deinfe the working directory where I want preliminary files to be written
-psb6351_wf.config['execution']['use_relative_paths'] = True # I assign a execution variable to use relative paths...TRYING TO USE THIS TO FIX A BUG?
-psb6351_wf.config['execution']['crashdump_dir'] = '/home/cknowlto/scratch'
-psb6351_wf.run(plugin='SLURM',
-               plugin_args={'sbatch_args': '--partition highmem1-sapphirerapids --account acc_gbuzzell --qos highmem1',
-             'overwrite': True})
+#psb6351_wf.base_dir = work_dir # I deinfe the working directory where I want preliminary files to be written
+#psb6351_wf.config['execution']['use_relative_paths'] = True # I assign a execution variable to use relative paths...TRYING TO USE THIS TO FIX A BUG?
+#psb6351_wf.config['execution']['crashdump_dir'] = '/home/cknowlto/scratch'
+#psb6351_wf.run(plugin='SLURM',
+#               plugin_args={'sbatch_args': '--partition highmem1-sapphirerapids --account acc_gbuzzell --qos highmem1',
+#             'overwrite': True})
