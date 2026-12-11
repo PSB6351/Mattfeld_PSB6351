@@ -1,0 +1,17 @@
+# 3dClustSim -mask /mnt/c/Users/cknowlto/Documents/HPCBACKUP/Mattfeld_PSB6351/derivatives/preproc/sub-021/motion/sub-021_mask.nii.gz -acf 0.673029 3.2006 9.83175 -prefix psb6351_clustsim.1D
+# 1-sided thresholding
+# Grid: 100x100x66 2.00x2.00x2.00 mm^3 (220883 voxels in mask)
+#
+# CLUSTER SIZE THRESHOLD(pthr,alpha) in Voxels
+# -NN 3  | alpha = Prob(Cluster >= given size)
+#  pthr  | .10000 .05000 .02000 .01000
+# ------ | ------ ------ ------ ------
+ 0.050000  2237.3 2719.0 3433.0 4013.0
+ 0.020000   464.3  565.0  707.0  816.0
+ 0.010000   210.2  251.1  321.0  378.5
+ 0.005000   114.5  138.9  169.7  197.0
+ 0.002000    60.1   72.2   91.1  103.8
+ 0.001000    39.5   48.0   60.7   70.1
+ 0.000500    27.6   33.4   41.8   48.6
+ 0.000200    17.3   21.5   27.3   31.7
+ 0.000100    12.6   15.6   19.8   23.3
